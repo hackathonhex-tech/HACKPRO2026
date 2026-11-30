@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, CheckCircle, Search, Settings2, X, Save, AlertCircle, Download } from 'lucide-react';
+import { Users, CheckCircle, Search, Settings2, X, Save, AlertCircle, Download, FileSpreadsheet } from 'lucide-react';
 import { getTeamsAction, assignJudgesAction } from '@/server/actions/admin.team.actions';
 import { getJudgesAction } from '@/server/actions/judge.actions';
 import { Pagination } from '../molecules/Pagination';
@@ -93,25 +93,116 @@ export function JudgeAssignmentBoard() {
     setSaving(false);
   };
 
-  const exportAssignmentsCSV = () => {
+  // Builds rows matching requested columns:
+  // Team ID, Team Name, Track, Employee ID, Employee Name, Employee Email ID, Problem Statement Chosen, Evaluator Assigned
+  const getAssignmentsExportData = () => {
     const targetTeams = (searchTerm || filterJudge || filterTrack) ? filteredTeams : teams;
-    const headers = ['Team Name', 'Team ID', 'Problem Statement', 'Track', 'Assigned Judges'];
-    
-    const rows = targetTeams.map(t => {
-      const psTitle = t.problemStatementId?.title || 'N/A';
-      const psTrack = t.problemStatementId?.track || 'N/A';
-      const judges = t.assignedJudges?.map((j: any) => j.name).join('; ') || 'None';
-      
-      return [
-        `"${t.name.replace(/"/g, '""')}"`,
-        `"${t.uniqueId}"`,
-        `"${psTitle.replace(/"/g, '""')}"`,
-        `"${psTrack}"`,
-        `"${judges}"`
-      ].join(',');
+    const headers = [
+      'Team ID',
+      'Team Name',
+      'Track',
+      'Employee ID',
+      'Employee Name',
+      'Employee Email ID',
+      'Problem Statement Chosen',
+      'Evaluator Assigned'
+    ];
+
+    const rows: string[][] = [];
+
+    targetTeams.forEach(t => {
+      const psTitle = t.problemStatementId?.title || 'Not Selected';
+      const psTrack = t.problemStatementId?.track || t.track || 'N/A';
+      const evaluators = t.assignedJudges && t.assignedJudges.length > 0 
+        ? t.assignedJudges.map((j: any) => j.name || j.email || (typeof j === 'string' ? j : 'Judge')).join(', ') 
+        : 'Not Assigned';
+
+      const membersList = (t.members && Array.isArray(t.members) && t.members.length > 0)
+        ? t.members
+        : [
+            {
+              name: t.leadName || '',
+              empId: t.leadEmpId || t.leadSupersetId || t.supersetId || '',
+              email: t.leadEmail || ''
+            }
+          ];
+
+      // Ensure team lead is included if not in members list
+      const hasLead = membersList.some(
+        (m: any) => (m.email && m.email.toLowerCase() === (t.leadEmail || '').toLowerCase()) ||
+                    (m.empId && m.empId === (t.leadEmpId || ''))
+      );
+      const effectiveMembers = (!hasLead && (t.leadName || t.leadEmail || t.leadEmpId))
+        ? [
+            {
+              name: t.leadName || '',
+              empId: t.leadEmpId || t.leadSupersetId || t.supersetId || '',
+              email: t.leadEmail || ''
+            },
+            ...membersList
+          ]
+        : membersList;
+
+      effectiveMembers.forEach((m: any, idx: number) => {
+        const isLead = (m.email && m.email === t.leadEmail) || (m.name === t.leadName && idx === 0);
+        const empId = (m.empId || m.employeeId || m.Emp_id || m.emp_id || m.supersetId || (isLead ? (t.leadEmpId || t.leadSupersetId || t.supersetId || '') : '') || '').trim();
+        const empName = (m.name || m.emp_name || (isLead ? t.leadName : '') || '').trim();
+        const empEmail = (m.email || m.email_id || (isLead ? t.leadEmail : '') || '').trim();
+
+        rows.push([
+          t.uniqueId || '',
+          t.name || '',
+          String(psTrack),
+          empId,
+          empName,
+          empEmail,
+          psTitle,
+          evaluators
+        ]);
+      });
     });
-    
-    const csvContent = [headers.join(','), ...rows].join('\n');
+
+    return { headers, rows };
+  };
+
+  const exportAssignmentsExcel = async () => {
+    try {
+      const { headers, rows } = getAssignmentsExportData();
+      const XLSX = await import('xlsx');
+      const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      worksheet['!cols'] = [
+        { wch: 14 }, // Team ID
+        { wch: 24 }, // Team Name
+        { wch: 12 }, // Track
+        { wch: 16 }, // Employee ID
+        { wch: 28 }, // Employee Name
+        { wch: 32 }, // Employee Email ID
+        { wch: 36 }, // Problem Statement Chosen
+        { wch: 26 }, // Evaluator Assigned
+      ];
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Judge Assignments');
+      const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+      const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', 'hackathon_judge_assignments.xlsx');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      console.error('Failed to export Excel:', err);
+      exportAssignmentsCSV();
+    }
+  };
+
+  const exportAssignmentsCSV = () => {
+    const { headers, rows } = getAssignmentsExportData();
+    const csvRows = rows.map(r => 
+      r.map(val => `"${String(val ?? '').replace(/"/g, '""')}"`).join(',')
+    );
+    const csvContent = [headers.join(','), ...csvRows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -123,7 +214,7 @@ export function JudgeAssignmentBoard() {
   };
 
   const exportAssignmentsPDF = async () => {
-    const targetTeams = (searchTerm || filterJudge || filterTrack) ? filteredTeams : teams;
+    const { headers, rows } = getAssignmentsExportData();
     const jsPDF = (await import('jspdf')).default;
     const autoTable = (await import('jspdf-autotable')).default;
     
@@ -134,22 +225,11 @@ export function JudgeAssignmentBoard() {
     
     doc.setFontSize(10);
     doc.setTextColor(100, 116, 139);
-    doc.text(`Total Teams: ${targetTeams.length} | Date: ${new Date().toLocaleDateString()}`, 14, 22);
-    
-    const tableColumn = ["Team ID", "Team Name", "Problem Statement", "Track", "Assigned Judges"];
-    const tableRows = targetTeams.map(t => {
-      return [
-        t.uniqueId,
-        t.name,
-        t.problemStatementId?.title || 'N/A',
-        t.problemStatementId?.track || 'N/A',
-        t.assignedJudges?.map((j: any) => j.name).join(', ') || 'None'
-      ];
-    });
+    doc.text(`Total Records: ${rows.length} | Date: ${new Date().toLocaleDateString()}`, 14, 22);
     
     autoTable(doc, {
-      head: [tableColumn],
-      body: tableRows,
+      head: [headers],
+      body: rows,
       startY: 28,
       styles: { fontSize: 8, cellPadding: 3 },
       headStyles: { fillColor: [55, 96, 248], textColor: [255, 255, 255], fontStyle: 'bold' }
@@ -171,14 +251,23 @@ export function JudgeAssignmentBoard() {
             <p className="text-sm text-slate-500">Assign judges to teams for evaluation.</p>
             <div className="flex gap-2 sm:ml-4">
               <button 
+                onClick={exportAssignmentsExcel}
+                className="flex items-center text-xs font-bold text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 bg-slate-100 dark:bg-slate-700/50 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 px-3 py-1.5 rounded-lg transition-colors"
+                title="Export as Excel Sheet (.xlsx)"
+              >
+                <FileSpreadsheet className="w-3 h-3 mr-1.5" /> Excel (.xlsx)
+              </button>
+              <button 
                 onClick={exportAssignmentsCSV}
                 className="flex items-center text-xs font-bold text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 bg-slate-100 dark:bg-slate-700/50 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 px-3 py-1.5 rounded-lg transition-colors"
+                title="Export as CSV"
               >
                 <Download className="w-3 h-3 mr-1.5" /> CSV
               </button>
               <button 
                 onClick={exportAssignmentsPDF}
                 className="flex items-center text-xs font-bold text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 bg-slate-100 dark:bg-slate-700/50 hover:bg-rose-50 dark:hover:bg-rose-900/30 px-3 py-1.5 rounded-lg transition-colors"
+                title="Export as PDF"
               >
                 <Download className="w-3 h-3 mr-1.5" /> PDF
               </button>
