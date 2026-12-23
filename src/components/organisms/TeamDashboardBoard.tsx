@@ -366,7 +366,7 @@ export function TeamDashboardBoard({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         
         {/* Ticket Section */}
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-5 space-y-6">
           <div className="bg-white dark:bg-slate-800 rounded-[2rem] shadow-xl border border-slate-100 dark:border-slate-700/50 overflow-hidden relative group">
             <div className="absolute top-0 left-0 w-full h-32 bg-[#3c2cda]"></div>
             
@@ -488,27 +488,28 @@ export function TeamDashboardBoard({
           </div>
 
           {/* Contact Support Card */}
-          <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/50 p-6 sm:p-8">
-            <h3 className="text-xl font-extrabold text-slate-900 dark:text-white mb-4">Contact Support</h3>
-            
-            <div className="bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-5 border border-slate-100 dark:border-slate-700/50 flex flex-col gap-4">
-              <div>
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  Facing any technical issues or need assistance?
-                </p>
-                <p className="text-xs text-slate-500 mt-1">
-                  Reach out to the hackathon admin team and track query responses.
-                </p>
+          <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/50 p-6 sm:p-7">
+            <div className="flex items-center gap-3.5 mb-4">
+              <div className="p-3 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-2xl shrink-0">
+                <HelpCircle className="w-6 h-6" />
               </div>
-
-              <Link
-                href="/team/support"
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition-all"
-              >
-                <HelpCircle className="w-4 h-4" />
-                <span>Raise Query</span>
-              </Link>
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white leading-tight">Contact Support</h3>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">Event Helpdesk &amp; Query Tracker</p>
+              </div>
             </div>
+
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-5">
+              Facing technical issues or need assistance? Reach out to the hackathon admin team and track replies in real time.
+            </p>
+
+            <Link
+              href="/team/support"
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-[#3760F8] hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-[#3760F8]/20 transition-all active:scale-[0.99]"
+            >
+              <HelpCircle className="w-4 h-4 shrink-0" />
+              <span>Raise Support Query</span>
+            </Link>
           </div>
         </div>
 
