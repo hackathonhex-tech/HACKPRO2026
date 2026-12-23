@@ -13,6 +13,19 @@ export default function SettingsPage() {
   const [isTeamLeaderboardVisible, setIsTeamLeaderboardVisible] = useState(true);
   const [hideTeamDetailsOnLeaderboard, setHideTeamDetailsOnLeaderboard] = useState(false);
   const [isRegistrationOpen, setIsRegistrationOpen] = useState(true);
+  const [isPptTemplateVisible, setIsPptTemplateVisible] = useState(true);
+  const [pptTemplateMeta, setPptTemplateMeta] = useState<{
+    filename: string;
+    sizeBytes: number;
+    isCustom: boolean;
+    updatedAt: string | null;
+  }>({
+    filename: 'Hexaware_Mavericks_Hackathon_Template.pptx',
+    sizeBytes: 0,
+    isCustom: false,
+    updatedAt: null
+  });
+  const [isUploadingPpt, setIsUploadingPpt] = useState(false);
   const [maxTeamSize, setMaxTeamSize] = useState(4);
   const [leaderboardFilters, setLeaderboardFilters] = useState({ round: false, judge: false, problemStatement: false });
   const [loading, setLoading] = useState(true);
@@ -32,6 +45,10 @@ export default function SettingsPage() {
       setIsTeamLeaderboardVisible(s.isTeamLeaderboardVisible ?? true);
       setHideTeamDetailsOnLeaderboard(s.hideTeamDetailsOnLeaderboard ?? false);
       setIsRegistrationOpen(s.isRegistrationOpen ?? true);
+      setIsPptTemplateVisible(s.isPptTemplateVisible ?? true);
+      if (s.pptTemplateMeta) {
+        setPptTemplateMeta(s.pptTemplateMeta);
+      }
       setMaxTeamSize(s.maxTeamSize ?? 4);
       if (s.leaderboardFilters) {
         setLeaderboardFilters(s.leaderboardFilters);
@@ -84,6 +101,65 @@ export default function SettingsPage() {
     }
   };
 
+  const handleTogglePptTemplate = async () => {
+    const newValue = !isPptTemplateVisible;
+    setIsPptTemplateVisible(newValue);
+    const res = await updateAdminSettingsAction({ isPptTemplateVisible: newValue });
+    if (!res.success) {
+      setIsPptTemplateVisible(!newValue);
+      alert('Failed to update PPT template visibility');
+    }
+  };
+
+  const handleUploadPptTemplate = async (file: File) => {
+    setIsUploadingPpt(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/admin/ppt-template', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(data.message || 'Failed to upload PPT template.');
+        return false;
+      }
+      if (data.pptTemplateMeta) {
+        setPptTemplateMeta(data.pptTemplateMeta);
+      }
+      alert('Official PPT template updated successfully!');
+      return true;
+    } catch (err) {
+      console.error('PPT template upload error:', err);
+      alert('Error uploading PPT template.');
+      return false;
+    } finally {
+      setIsUploadingPpt(false);
+    }
+  };
+
+  const handleResetPptTemplate = async () => {
+    if (!confirm('Revert to the default bundled PPT template?')) return;
+    setIsUploadingPpt(true);
+    try {
+      const res = await fetch('/api/admin/ppt-template', { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(data.message || 'Failed to reset PPT template.');
+        return;
+      }
+      if (data.pptTemplateMeta) {
+        setPptTemplateMeta(data.pptTemplateMeta);
+      }
+    } catch (err) {
+      console.error('PPT template reset error:', err);
+      alert('Error resetting PPT template.');
+    } finally {
+      setIsUploadingPpt(false);
+    }
+  };
+
   const handleSaveMaxTeamSize = async (newSize: number) => {
     const oldSize = maxTeamSize;
     setMaxTeamSize(newSize);
@@ -128,6 +204,12 @@ export default function SettingsPage() {
         onToggleHideTeamDetails={handleToggleHideTeamDetails}
         isRegistrationOpen={isRegistrationOpen}
         onToggleRegistration={handleToggleRegistration}
+        isPptTemplateVisible={isPptTemplateVisible}
+        onTogglePptTemplate={handleTogglePptTemplate}
+        pptTemplateMeta={pptTemplateMeta}
+        isUploadingPpt={isUploadingPpt}
+        onUploadPptTemplate={handleUploadPptTemplate}
+        onResetPptTemplate={handleResetPptTemplate}
         maxTeamSize={maxTeamSize}
         onSaveMaxTeamSize={handleSaveMaxTeamSize}
         leaderboardFilters={leaderboardFilters}

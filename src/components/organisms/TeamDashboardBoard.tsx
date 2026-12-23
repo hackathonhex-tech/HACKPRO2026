@@ -35,9 +35,19 @@ export interface TeamDashboardBoardProps {
   team: any;
   feedbacks: any[];
   currentUser?: any;
+  showPptTemplate?: boolean;
+  pptTemplateDownloadUrl?: string;
+  pptTemplateFilename?: string;
 }
 
-export function TeamDashboardBoard({ team, feedbacks, currentUser }: TeamDashboardBoardProps) {
+export function TeamDashboardBoard({
+  team,
+  feedbacks,
+  currentUser,
+  showPptTemplate = true,
+  pptTemplateDownloadUrl = '/api/templates/ppt',
+  pptTemplateFilename = 'Hexaware_Mavericks_Hackathon_Template.pptx'
+}: TeamDashboardBoardProps) {
   const qrCanvasRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
 
@@ -584,36 +594,38 @@ export function TeamDashboardBoard({ team, feedbacks, currentUser }: TeamDashboa
           </div>
 
           {/* Official Presentation Template Card */}
-          <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/50 p-8">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-3">
-                <div className="p-3 bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-2xl">
-                  <Presentation className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">Official Presentation Template</h3>
-                  <span className="inline-block mt-0.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
-                    Required for Submissions
-                  </span>
+          {showPptTemplate && (
+            <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/50 p-8">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center space-x-3">
+                  <div className="p-3 bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-2xl">
+                    <Presentation className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">Official Presentation Template</h3>
+                    <span className="inline-block mt-0.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
+                      Required for Submissions
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="bg-amber-50/60 dark:bg-amber-950/20 rounded-2xl p-4 border border-amber-200/50 dark:border-amber-800/30 mb-5 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-              All team presentations must be created using the official hackathon PPT template. Please download the template below, update it with your team&apos;s solution details, and attach the link when submitting your deliverables.
-            </div>
+              <div className="bg-amber-50/60 dark:bg-amber-950/20 rounded-2xl p-4 border border-amber-200/50 dark:border-amber-800/30 mb-5 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                All team presentations must be created using the official hackathon PPT template. Please download the template below, update it with your team&apos;s solution details, and attach the link when submitting your deliverables.
+              </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <a
-                href="/templates/Hexaware_Mavericks_Hackathon_Template.pptx"
-                download="Hexaware_Mavericks_Hackathon_Template.pptx"
-                className="flex-1 inline-flex items-center justify-center px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all gap-2 cursor-pointer text-center"
-              >
-                <Download className="w-4 h-4 shrink-0" />
-                <span>Download Official PPT Template (.pptx)</span>
-              </a>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <a
+                  href={pptTemplateDownloadUrl}
+                  download={pptTemplateFilename}
+                  className="flex-1 inline-flex items-center justify-center px-6 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all gap-2 cursor-pointer text-center"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span>Download Official PPT Template (.pptx)</span>
+                </a>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-700/50 p-8">
             <h3 className="text-xl font-extrabold text-slate-900 dark:text-white mb-4">Assigned Judges</h3>

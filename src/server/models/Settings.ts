@@ -24,6 +24,13 @@ const SettingsSchema = new mongoose.Schema({
   isTeamLeaderboardVisible: { type: Boolean, default: true },
   hideTeamDetailsOnLeaderboard: { type: Boolean, default: false },
   isRegistrationOpen: { type: Boolean, default: true },
+  isPptTemplateVisible: { type: Boolean, default: true },
+  pptTemplateMeta: {
+    filename: { type: String, default: 'Hexaware_Mavericks_Hackathon_Template.pptx' },
+    sizeBytes: { type: Number, default: 0 },
+    isCustom: { type: Boolean, default: false },
+    updatedAt: { type: Date, default: null }
+  },
   maxTeamSize: { type: Number, default: 4 },
   leaderboardFilters: {
     round: { type: Boolean, default: true },

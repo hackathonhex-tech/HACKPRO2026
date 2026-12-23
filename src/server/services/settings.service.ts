@@ -9,6 +9,13 @@ export async function getPublicSettings() {
     isTeamLeaderboardVisible: settings?.isTeamLeaderboardVisible ?? true,
     hideTeamDetailsOnLeaderboard: settings?.hideTeamDetailsOnLeaderboard ?? false,
     isRegistrationOpen: settings?.isRegistrationOpen ?? true,
+    isPptTemplateVisible: settings?.isPptTemplateVisible ?? true,
+    pptTemplateMeta: settings?.pptTemplateMeta || {
+      filename: 'Hexaware_Mavericks_Hackathon_Template.pptx',
+      sizeBytes: 0,
+      isCustom: false,
+      updatedAt: null
+    },
     maxTeamSize: settings?.maxTeamSize ?? 4,
     leaderboardFilters: settings?.leaderboardFilters || { round: true, judge: true, problemStatement: true },
     registrationFieldsConfig: settings?.registrationFieldsConfig || DEFAULT_REGISTRATION_FIELDS_CONFIG

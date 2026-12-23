@@ -13,6 +13,7 @@ try {
 import '@/server/models/Deliverable';
 import '@/server/models/Evaluation';
 import '@/server/models/ProblemStatement';
+import '@/server/models/PptTemplate';
 import '@/server/models/Round';
 import '@/server/models/Rubric';
 import '@/server/models/Settings';

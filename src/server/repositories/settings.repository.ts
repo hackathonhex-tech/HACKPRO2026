@@ -66,6 +66,7 @@ export async function updateSettings(data: any) {
       isTeamLeaderboardVisible: data.isTeamLeaderboardVisible ?? true,
       hideTeamDetailsOnLeaderboard: data.hideTeamDetailsOnLeaderboard ?? false,
       isRegistrationOpen: data.isRegistrationOpen,
+      isPptTemplateVisible: data.isPptTemplateVisible ?? true,
       maxTeamSize: data.maxTeamSize,
       leaderboardFilters: data.leaderboardFilters || { round: true, judge: true, problemStatement: true }
     });
@@ -84,6 +85,13 @@ export async function updateSettings(data: any) {
     }
     if (typeof data.isRegistrationOpen === 'boolean') {
       settings.isRegistrationOpen = data.isRegistrationOpen;
+    }
+    if (typeof data.isPptTemplateVisible === 'boolean') {
+      settings.isPptTemplateVisible = data.isPptTemplateVisible;
+    }
+    if (data.pptTemplateMeta) {
+      settings.pptTemplateMeta = data.pptTemplateMeta;
+      settings.markModified('pptTemplateMeta');
     }
     if (typeof data.maxTeamSize === 'number') {
       settings.maxTeamSize = data.maxTeamSize;

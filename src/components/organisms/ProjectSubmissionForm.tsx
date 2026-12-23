@@ -15,6 +15,9 @@ interface ProjectSubmissionFormProps {
   hasSubmitted?: boolean;
   setFormData: (data: any) => void;
   onSubmit: (e: React.FormEvent) => void;
+  showPptTemplate?: boolean;
+  pptTemplateDownloadUrl?: string;
+  pptTemplateFilename?: string;
 }
 
 export const ProjectSubmissionForm: React.FC<ProjectSubmissionFormProps> = ({
@@ -24,7 +27,10 @@ export const ProjectSubmissionForm: React.FC<ProjectSubmissionFormProps> = ({
   success,
   hasSubmitted = false,
   setFormData,
-  onSubmit
+  onSubmit,
+  showPptTemplate = true,
+  pptTemplateDownloadUrl = '/api/templates/ppt',
+  pptTemplateFilename = 'Hexaware_Mavericks_Hackathon_Template.pptx'
 }) => {
   return (
     <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-xl border border-slate-100 dark:border-slate-700/50 overflow-hidden relative">
@@ -117,15 +123,17 @@ export const ProjectSubmissionForm: React.FC<ProjectSubmissionFormProps> = ({
                 <label className="flex items-center text-xs font-bold text-slate-500 uppercase tracking-wider">
                   <MonitorPlay className="w-4 h-4 mr-1.5 text-slate-400" /> Pitch Deck
                 </label>
-                <a
-                  href="/templates/Hexaware_Mavericks_Hackathon_Template.pptx"
-                  download="Hexaware_Mavericks_Hackathon_Template.pptx"
-                  className="inline-flex items-center text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 transition-colors gap-1 cursor-pointer"
-                  title="Download official PPT template"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download PPT Template (.pptx)</span>
-                </a>
+                {showPptTemplate && (
+                  <a
+                    href={pptTemplateDownloadUrl}
+                    download={pptTemplateFilename}
+                    className="inline-flex items-center text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 transition-colors gap-1 cursor-pointer"
+                    title="Download official PPT template"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download PPT Template (.pptx)</span>
+                  </a>
+                )}
               </div>
               <input
                 type="url"

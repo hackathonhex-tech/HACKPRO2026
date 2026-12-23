@@ -10,10 +10,14 @@ import { LoadingScreen } from '@/components/molecules/LoadingScreen';
 import { meAction } from '@/server/actions/user.actions';
 import { getTeamByUniqueIdAction, getDeliverableAction, submitDeliverableAction } from '@/server/actions/team.actions';
 import { getActiveRoundAction } from '@/server/actions/round.actions';
+import { getPublicSettingsAction } from '@/server/actions/settings.actions';
 
 export default function SubmitDeliverablesPage() {
   const [team, setTeam] = useState<any>(null);
   const [activeRound, setActiveRound] = useState<any>(null);
+  const [showPptTemplate, setShowPptTemplate] = useState(true);
+  const [pptTemplateDownloadUrl, setPptTemplateDownloadUrl] = useState('/api/templates/ppt');
+  const [pptTemplateFilename, setPptTemplateFilename] = useState('Hexaware_Mavericks_Hackathon_Template.pptx');
   const [loading, setLoading] = useState(true);
   
   const [formData, setFormData] = useState({
@@ -28,7 +32,24 @@ export default function SubmitDeliverablesPage() {
 
   const fetchData = async () => {
     setLoading(true);
-    const authData = await meAction();
+    const [authData, settingsRes] = await Promise.all([
+      meAction(),
+      getPublicSettingsAction()
+    ]);
+
+    if (settingsRes.success && (settingsRes as any).settings) {
+      const s = (settingsRes as any).settings;
+      setShowPptTemplate(s.isPptTemplateVisible ?? true);
+      if (s.pptTemplateMeta) {
+        const version = s.pptTemplateMeta.updatedAt
+          ? new Date(s.pptTemplateMeta.updatedAt).getTime()
+          : 'default';
+        setPptTemplateDownloadUrl(`/api/templates/ppt?v=${version}`);
+        if (s.pptTemplateMeta.filename) {
+          setPptTemplateFilename(s.pptTemplateMeta.filename);
+        }
+      }
+    }
     
     if (!authData.success) {
       setLoading(false);
@@ -156,6 +177,9 @@ export default function SubmitDeliverablesPage() {
         hasSubmitted={hasSubmitted}
         setFormData={setFormData}
         onSubmit={handleSubmit}
+        showPptTemplate={showPptTemplate}
+        pptTemplateDownloadUrl={pptTemplateDownloadUrl}
+        pptTemplateFilename={pptTemplateFilename}
       />
     </motion.div>
   );
