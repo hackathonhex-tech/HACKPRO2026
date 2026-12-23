@@ -93,37 +93,83 @@ export function EvaluationList({ evaluations, teams = [], loading, onRefresh }: 
   const paginatedEvaluations = filteredEvaluations.slice((evalPage - 1) * evalPageSize, evalPage * evalPageSize);
   const paginatedMissingTeams = missingTeams.slice((missingPage - 1) * missingPageSize, missingPage * missingPageSize);
 
-  const exportCSV = () => {
-    const headers = ['Team ID', 'Team Name', 'Problem Statement', 'Track', 'Judge', 'Round', 'Total Score', 'Team Rubric Score', 'Member Scores', 'Private Comment', 'Public Feedback'];
-    const csvContent = [
-      headers.join(','),
-      ...filteredEvaluations.map(ev => {
-        const teamScore = ev.scores?.reduce((sum: number, s: any) => sum + (s.score || 0), 0) || 0;
-        const memberDetails = ev.memberScores?.map((m: any) => `${m.name}: ${m.totalScore}`).join(' | ') || 'None';
-        return [
-          ev.teamId?.uniqueId || '',
-          `"${(ev.teamId?.name || '').replace(/"/g, '""')}"`,
-          `"${(ev.teamId?.problemStatementId?.title || 'N/A').replace(/"/g, '""')}"`,
-          `"${(ev.teamId?.problemStatementId?.track || 'N/A').replace(/"/g, '""')}"`,
-          `"${(ev.judgeId?.name || '').replace(/"/g, '""')}"`,
-          `"${(ev.roundId?.name || '').replace(/"/g, '""')}"`,
-          ev.totalScore || 0,
-          teamScore,
-          `"${memberDetails}"`,
-          `"${(ev.comment || '').replace(/"/g, '""')}"`,
-          `"${(ev.publicFeedback || '').replace(/"/g, '""')}"`
-        ].join(',');
-      })
-    ].join('\n');
+  const escapeCSV = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
 
+  const buildEvaluationCSV = (deliverables?: any[]) => {
+    const maxMembers = Math.max(1, ...filteredEvaluations.map(ev => ev.memberScores?.length || 0));
+    const memberHeaders = Array.from({ length: maxMembers }, (_, i) => `Member ${i + 1} Score`);
+
+    const headers = [
+      'Team ID',
+      'Team Name',
+      'Problem Statement',
+      'Track',
+      'Judge',
+      'Round',
+      'Total Score',
+      'Team Rubric Score',
+      ...memberHeaders,
+      'Private Comment',
+      'Public Feedback',
+      ...(deliverables ? ['GitHub Repo', 'Pitch Deck', 'Demo Video / Website Link'] : [])
+    ];
+
+    const rows = filteredEvaluations.map(ev => {
+      const teamScore = ev.scores?.reduce((sum: number, s: any) => sum + (s.score || 0), 0) || 0;
+      const memberCols = Array.from({ length: maxMembers }, (_, i) => {
+        const m = ev.memberScores?.[i];
+        return escapeCSV(m ? `${m.name}: ${m.totalScore}` : '');
+      });
+
+      const cols: (string | number)[] = [
+        escapeCSV(ev.teamId?.uniqueId || ''),
+        escapeCSV(ev.teamId?.name || ''),
+        escapeCSV(ev.teamId?.problemStatementId?.title || 'N/A'),
+        escapeCSV(ev.teamId?.problemStatementId?.track || 'N/A'),
+        escapeCSV(ev.judgeId?.name || ''),
+        escapeCSV(ev.roundId?.name || ''),
+        ev.totalScore || 0,
+        teamScore,
+        ...memberCols,
+        escapeCSV(ev.comment || ''),
+        escapeCSV(ev.publicFeedback || '')
+      ];
+
+      if (deliverables) {
+        const teamId = ev.teamId?._id?.toString() || ev.teamId?.toString();
+        const roundId = ev.roundId?._id?.toString() || ev.roundId?.toString();
+        const deliverable = deliverables.find((d: any) =>
+          (d.teamId?._id?.toString() || d.teamId?.toString()) === teamId &&
+          (d.roundId?._id?.toString() || d.roundId?.toString()) === roundId
+        );
+        cols.push(
+          escapeCSV(deliverable?.githubLink || ''),
+          escapeCSV(deliverable?.deckUrl || ''),
+          escapeCSV(deliverable?.videoLink || '')
+        );
+      }
+
+      return cols.join(',');
+    });
+
+    return [headers.join(','), ...rows].join('\n');
+  };
+
+  const downloadCSVFile = (csvContent: string, filename: string) => {
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', 'hackathon_evaluations.csv');
+    link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const exportCSV = () => {
+    const csvContent = buildEvaluationCSV();
+    downloadCSVFile(csvContent, 'hackathon_evaluations.csv');
   };
 
   const [isExportingDetails, setIsExportingDetails] = useState(false);
@@ -133,51 +179,8 @@ export function EvaluationList({ evaluations, teams = [], loading, onRefresh }: 
     try {
       const res = await getAllDeliverablesAction();
       const deliverables = res.success && 'deliverables' in res ? (res.deliverables as any[]) || [] : [];
-      
-      const headers = ['Team ID', 'Team Name', 'Problem Statement', 'Track', 'Judge', 'Round', 'Total Score', 'Team Rubric Score', 'Member Scores', 'Private Comment', 'Public Feedback', 'GitHub Repo', 'Pitch Deck', 'Demo Video / Website Link'];
-      
-      const csvContent = [
-        headers.join(','),
-        ...filteredEvaluations.map(ev => {
-          const teamScore = ev.scores?.reduce((sum: number, s: any) => sum + (s.score || 0), 0) || 0;
-          const memberDetails = ev.memberScores?.map((m: any) => `${m.name}: ${m.totalScore}`).join(' | ') || 'None';
-          
-          // Match by ID handling possible ObjectId objects or strings
-          const teamId = ev.teamId?._id?.toString() || ev.teamId?.toString();
-          const roundId = ev.roundId?._id?.toString() || ev.roundId?.toString();
-          
-          const deliverable = deliverables.find((d: any) => 
-            (d.teamId?._id?.toString() || d.teamId?.toString()) === teamId && 
-            (d.roundId?._id?.toString() || d.roundId?.toString()) === roundId
-          );
-          
-          return [
-            ev.teamId?.uniqueId || '',
-            `"${(ev.teamId?.name || '').replace(/"/g, '""')}"`,
-            `"${(ev.teamId?.problemStatementId?.title || 'N/A').replace(/"/g, '""')}"`,
-            `"${(ev.teamId?.problemStatementId?.track || 'N/A').replace(/"/g, '""')}"`,
-            `"${(ev.judgeId?.name || '').replace(/"/g, '""')}"`,
-            `"${(ev.roundId?.name || '').replace(/"/g, '""')}"`,
-            ev.totalScore || 0,
-            teamScore,
-            `"${memberDetails}"`,
-            `"${(ev.comment || '').replace(/"/g, '""')}"`,
-            `"${(ev.publicFeedback || '').replace(/"/g, '""')}"`,
-            `"${(deliverable?.githubLink || '').replace(/"/g, '""')}"`,
-            `"${(deliverable?.deckUrl || '').replace(/"/g, '""')}"`,
-            `"${(deliverable?.videoLink || '').replace(/"/g, '""')}"`
-          ].join(',');
-        })
-      ].join('\n');
-
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', 'hackathon_evaluations_with_links.csv');
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      const csvContent = buildEvaluationCSV(deliverables);
+      downloadCSVFile(csvContent, 'hackathon_evaluations_with_links.csv');
     } catch (e) {
       console.error(e);
       alert("Failed to export detailed results.");

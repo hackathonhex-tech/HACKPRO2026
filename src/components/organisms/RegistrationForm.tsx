@@ -61,7 +61,8 @@ export const RegistrationForm: React.FC = () => {
   const [leadCustomFields, setLeadCustomFields] = useState<Record<string, any>>({});
 
   // Section 3: Members
-  const [members, setMembers] = useState<MemberForm[]>([emptyMember(), emptyMember(), emptyMember()]);
+  const [members, setMembers] = useState<MemberForm[]>([]);
+  const [minTeamSize, setMinTeamSize] = useState(1);
   const [maxTeamSize, setMaxTeamSize] = useState(4);
 
   // System states
@@ -75,8 +76,10 @@ export const RegistrationForm: React.FC = () => {
     getPublicSettingsAction()
       .then((data: any) => {
         if (data.success && data.settings) {
-          const size = data.settings.maxTeamSize ?? 4;
-          setMaxTeamSize(size);
+          const maxVal = Math.max(1, data.settings.maxTeamSize ?? 4);
+          const minVal = Math.max(1, Math.min(data.settings.minTeamSize ?? 1, maxVal));
+          setMinTeamSize(minVal);
+          setMaxTeamSize(maxVal);
           setIsRegistrationOpen(data.settings.isRegistrationOpen ?? true);
 
           if (data.settings.registrationFieldsConfig) {
@@ -89,8 +92,8 @@ export const RegistrationForm: React.FC = () => {
             }
           }
 
-          const requiredMembers = Math.max(0, size - 1);
-          setMembers(Array.from({ length: requiredMembers }, () => emptyMember()));
+          const requiredExtraMembers = Math.max(0, minVal - 1);
+          setMembers(Array.from({ length: requiredExtraMembers }, () => emptyMember()));
         } else {
           setIsRegistrationOpen(true);
         }
@@ -277,7 +280,23 @@ export const RegistrationForm: React.FC = () => {
       }
     }
 
-    // Section 3 validation (Members)
+    // Section 3 validation (Members & Team Size Limits)
+    const totalMembers = 1 + members.length;
+    if (totalMembers < minTeamSize) {
+      setMessage({
+        text: `Your team must have at least ${minTeamSize} member${minTeamSize > 1 ? 's' : ''} (including the Team Lead).`,
+        type: 'error'
+      });
+      return;
+    }
+    if (totalMembers > maxTeamSize) {
+      setMessage({
+        text: `Your team cannot exceed ${maxTeamSize} member${maxTeamSize > 1 ? 's' : ''} (including the Team Lead).`,
+        type: 'error'
+      });
+      return;
+    }
+
     for (let i = 0; i < members.length; i++) {
       for (const f of memberFields.filter(f => f.enabled && f.required)) {
         const val = getMemberFieldValue(i, f.key);
@@ -498,11 +517,18 @@ export const RegistrationForm: React.FC = () => {
 
       {/* Section 3: Team Members */}
       <Card className="mb-6">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center">
-            <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center mr-3 text-amber-600 dark:text-amber-400 text-sm font-black">3</div>
-            Team Members
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center">
+              <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center mr-3 text-amber-600 dark:text-amber-400 text-sm font-black">3</div>
+              Team Members
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 ml-11">
+              {minTeamSize === maxTeamSize
+                ? `Required team size: exactly ${maxTeamSize} member${maxTeamSize > 1 ? 's' : ''} (including Team Lead).`
+                : `Team size: ${minTeamSize} to ${maxTeamSize} members (including Team Lead) · Current: ${1 + members.length}`}
+            </p>
+          </div>
           {members.length < (maxTeamSize - 1) && (
             <Button 
               type="button" 
@@ -522,14 +548,20 @@ export const RegistrationForm: React.FC = () => {
                 <span className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center">
                   <Users className="w-4 h-4 mr-1.5 text-[#3760F8]" /> Member {index + 2}
                 </span>
-                <button 
-                  type="button" 
-                  onClick={() => setMembers(members.filter((_, i) => i !== index))}
-                  className="text-slate-400 hover:text-red-500 transition-colors p-1"
-                  title="Remove Member"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {members.length > (minTeamSize - 1) ? (
+                  <button 
+                    type="button" 
+                    onClick={() => setMembers(members.filter((_, i) => i !== index))}
+                    className="text-slate-400 hover:text-red-500 transition-colors p-1"
+                    title="Remove Member"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                    Required
+                  </span>
+                )}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {visibleMemberFields.map(field => (

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { UploadCloud, Download, RotateCcw, Presentation } from 'lucide-react';
 
 interface PptTemplateMeta {
@@ -23,8 +23,9 @@ interface GlobalSettingsPanelProps {
   isUploadingPpt: boolean;
   onUploadPptTemplate: (file: File) => Promise<boolean>;
   onResetPptTemplate: () => void;
+  minTeamSize: number;
   maxTeamSize: number;
-  onSaveMaxTeamSize: (newSize: number) => void;
+  onSaveTeamSizeRange: (minSize: number, maxSize: number) => void;
   leaderboardFilters: { round: boolean; judge: boolean; problemStatement: boolean };
   onToggleLeaderboardFilter: (filterName: keyof GlobalSettingsPanelProps['leaderboardFilters']) => void;
 }
@@ -46,13 +47,23 @@ export const GlobalSettingsPanel: React.FC<GlobalSettingsPanelProps> = ({
   isUploadingPpt,
   onUploadPptTemplate,
   onResetPptTemplate,
+  minTeamSize,
   maxTeamSize,
-  onSaveMaxTeamSize,
+  onSaveTeamSizeRange,
   leaderboardFilters,
   onToggleLeaderboardFilter
 }) => {
-  const [localTeamSize, setLocalTeamSize] = useState(maxTeamSize.toString());
+  const [localMinTeamSize, setLocalMinTeamSize] = useState(minTeamSize.toString());
+  const [localMaxTeamSize, setLocalMaxTeamSize] = useState(maxTeamSize.toString());
   const pptInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setLocalMinTeamSize(minTeamSize.toString());
+  }, [minTeamSize]);
+
+  useEffect(() => {
+    setLocalMaxTeamSize(maxTeamSize.toString());
+  }, [maxTeamSize]);
 
   const handlePptFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -82,11 +93,23 @@ export const GlobalSettingsPanel: React.FC<GlobalSettingsPanelProps> = ({
   };
 
   const handleSaveTeamSize = () => {
-    const size = parseInt(localTeamSize);
-    if (!isNaN(size) && size > 0) {
-      onSaveMaxTeamSize(size);
+    const minVal = parseInt(localMinTeamSize, 10);
+    const maxVal = parseInt(localMaxTeamSize, 10);
+    if (isNaN(minVal) || isNaN(maxVal) || minVal < 1 || maxVal < 1 || minVal > 20 || maxVal > 20) {
+      alert('Team member limits must be between 1 and 20.');
+      return;
     }
+    if (minVal > maxVal) {
+      alert('Minimum team members cannot be greater than maximum team members.');
+      return;
+    }
+    onSaveTeamSizeRange(minVal, maxVal);
   };
+
+  const parsedMin = parseInt(localMinTeamSize, 10);
+  const parsedMax = parseInt(localMaxTeamSize, 10);
+  const isTeamSizeUnchanged = parsedMin === minTeamSize && parsedMax === maxTeamSize;
+  const isTeamSizeInvalid = isNaN(parsedMin) || isNaN(parsedMax) || parsedMin < 1 || parsedMax < 1 || parsedMin > 20 || parsedMax > 20 || parsedMin > parsedMax;
 
   return (
     <div className="mb-8 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700/50 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
@@ -260,24 +283,44 @@ export const GlobalSettingsPanel: React.FC<GlobalSettingsPanelProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between py-3">
-          <div className="mr-4 mb-2 sm:mb-0">
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">Exact Team Size</p>
-            <p className="text-xs text-slate-500 mt-1">Includes the Team Lead. Teams MUST have exactly this many members.</p>
+        <div className="flex flex-wrap items-center justify-between gap-4 py-3">
+          <div className="mr-4">
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">Team Size Limits (Min &amp; Max Members)</p>
+            <p className="text-xs text-slate-500 mt-1">
+              Includes the Team Lead. Set both to the same number (e.g., Min 4, Max 4) to require an exact team size.
+            </p>
           </div>
-          <div className="flex items-center space-x-2">
-            <input 
-              type="number" 
-              min="1"
-              max="20"
-              value={localTeamSize}
-              onChange={(e) => setLocalTeamSize(e.target.value)}
-              className="w-20 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-center font-bold"
-            />
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                Min Members
+              </label>
+              <input 
+                type="number" 
+                min="1"
+                max="20"
+                value={localMinTeamSize}
+                onChange={(e) => setLocalMinTeamSize(e.target.value)}
+                className="w-20 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-center font-bold"
+              />
+            </div>
+            <div className="flex flex-col">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                Max Members
+              </label>
+              <input 
+                type="number" 
+                min="1"
+                max="20"
+                value={localMaxTeamSize}
+                onChange={(e) => setLocalMaxTeamSize(e.target.value)}
+                className="w-20 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-center font-bold"
+              />
+            </div>
             <button 
               onClick={handleSaveTeamSize}
-              disabled={parseInt(localTeamSize) === maxTeamSize || isNaN(parseInt(localTeamSize))}
-              className="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/20 rounded-lg text-sm font-bold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={isTeamSizeUnchanged || isTeamSizeInvalid}
+              className="px-4 py-1.5 h-[38px] bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/20 rounded-lg text-sm font-bold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Save
             </button>

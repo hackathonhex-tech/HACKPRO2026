@@ -123,10 +123,7 @@ export async function sendRegistrationTicketEmail(team: any) {
           <tr>
             <!-- Left Stub (Navy & Cyan Theme matching Logo) -->
             <td width="38%" style="background: #0b132b; padding: 24px 16px; text-align: center; vertical-align: middle; border-right: 2px dashed #334155;">
-              <span style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 9px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; background: rgba(2, 132, 199, 0.25); color: #38bdf8; padding: 4px 10px; border-radius: 12px; display: inline-block;">
-                CHECK-IN PASS
-              </span>
-              <div style="background: #ffffff; padding: 8px; border-radius: 10px; margin: 14px auto; display: inline-block; border: 1px solid #e2e8f0;">
+              <div style="background: #ffffff; padding: 8px; border-radius: 10px; margin: 0 auto 14px auto; display: inline-block; border: 1px solid #e2e8f0;">
                 <img src="${qrImageUrl}" alt="QR Code" width="130" height="130" style="display: block; border-radius: 4px;" />
               </div>
               <div style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 700; color: #38bdf8; letter-spacing: 1.5px;">

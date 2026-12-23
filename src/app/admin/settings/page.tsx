@@ -26,6 +26,7 @@ export default function SettingsPage() {
     updatedAt: null
   });
   const [isUploadingPpt, setIsUploadingPpt] = useState(false);
+  const [minTeamSize, setMinTeamSize] = useState(1);
   const [maxTeamSize, setMaxTeamSize] = useState(4);
   const [leaderboardFilters, setLeaderboardFilters] = useState({ round: false, judge: false, problemStatement: false });
   const [loading, setLoading] = useState(true);
@@ -49,7 +50,10 @@ export default function SettingsPage() {
       if (s.pptTemplateMeta) {
         setPptTemplateMeta(s.pptTemplateMeta);
       }
-      setMaxTeamSize(s.maxTeamSize ?? 4);
+      const maxVal = Math.max(1, s.maxTeamSize ?? 4);
+      const minVal = Math.max(1, Math.min(s.minTeamSize ?? 1, maxVal));
+      setMinTeamSize(minVal);
+      setMaxTeamSize(maxVal);
       if (s.leaderboardFilters) {
         setLeaderboardFilters(s.leaderboardFilters);
       }
@@ -160,15 +164,18 @@ export default function SettingsPage() {
     }
   };
 
-  const handleSaveMaxTeamSize = async (newSize: number) => {
-    const oldSize = maxTeamSize;
-    setMaxTeamSize(newSize);
-    const res = await updateAdminSettingsAction({ maxTeamSize: newSize });
+  const handleSaveTeamSizeRange = async (newMin: number, newMax: number) => {
+    const oldMin = minTeamSize;
+    const oldMax = maxTeamSize;
+    setMinTeamSize(newMin);
+    setMaxTeamSize(newMax);
+    const res = await updateAdminSettingsAction({ minTeamSize: newMin, maxTeamSize: newMax });
     if (!res.success) {
-      setMaxTeamSize(oldSize);
-      alert('Failed to update team size');
+      setMinTeamSize(oldMin);
+      setMaxTeamSize(oldMax);
+      alert((res as any).message || 'Failed to update team size limits');
     } else {
-      alert('Team size updated successfully!');
+      alert('Team size limits updated successfully!');
     }
   };
 
@@ -210,8 +217,9 @@ export default function SettingsPage() {
         isUploadingPpt={isUploadingPpt}
         onUploadPptTemplate={handleUploadPptTemplate}
         onResetPptTemplate={handleResetPptTemplate}
+        minTeamSize={minTeamSize}
         maxTeamSize={maxTeamSize}
-        onSaveMaxTeamSize={handleSaveMaxTeamSize}
+        onSaveTeamSizeRange={handleSaveTeamSizeRange}
         leaderboardFilters={leaderboardFilters}
         onToggleLeaderboardFilter={handleToggleLeaderboardFilter}
       />

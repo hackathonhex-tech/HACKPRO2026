@@ -26,6 +26,26 @@ export async function registerTeam(payload: any) {
     return { success: false, message: 'Registration is currently closed.' };
   }
 
+  const rawMax = typeof settings?.maxTeamSize === 'number' ? settings.maxTeamSize : 4;
+  const rawMin = typeof settings?.minTeamSize === 'number' ? settings.minTeamSize : 1;
+  const maxTeamSize = Math.max(1, rawMax);
+  const minTeamSize = Math.max(1, Math.min(rawMin, maxTeamSize));
+  const extraMembersCount = Array.isArray(payload.members) ? payload.members.length : 0;
+  const totalMembers = 1 + extraMembersCount;
+
+  if (totalMembers < minTeamSize) {
+    return {
+      success: false,
+      message: `Team must have at least ${minTeamSize} member${minTeamSize > 1 ? 's' : ''} (including the Team Lead).`
+    };
+  }
+  if (totalMembers > maxTeamSize) {
+    return {
+      success: false,
+      message: `Team cannot have more than ${maxTeamSize} member${maxTeamSize > 1 ? 's' : ''} (including the Team Lead).`
+    };
+  }
+
   const existingTeam = await getTeamByLeadEmail(payload.leadEmail);
   if (existingTeam) {
     return { success: false, message: 'A team with this lead email already exists.' };

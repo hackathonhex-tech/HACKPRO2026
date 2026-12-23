@@ -45,6 +45,7 @@ export async function updateRegistrationFieldsConfig(config: any) {
       isTeamLeaderboardVisible: true,
       hideTeamDetailsOnLeaderboard: false,
       isRegistrationOpen: true,
+      minTeamSize: 1,
       maxTeamSize: 4,
       registrationFieldsConfig: config
     });
@@ -67,7 +68,8 @@ export async function updateSettings(data: any) {
       hideTeamDetailsOnLeaderboard: data.hideTeamDetailsOnLeaderboard ?? false,
       isRegistrationOpen: data.isRegistrationOpen,
       isPptTemplateVisible: data.isPptTemplateVisible ?? true,
-      maxTeamSize: data.maxTeamSize,
+      minTeamSize: typeof data.minTeamSize === 'number' ? data.minTeamSize : 1,
+      maxTeamSize: typeof data.maxTeamSize === 'number' ? data.maxTeamSize : 4,
       leaderboardFilters: data.leaderboardFilters || { round: true, judge: true, problemStatement: true }
     });
   } else {
@@ -92,6 +94,9 @@ export async function updateSettings(data: any) {
     if (data.pptTemplateMeta) {
       settings.pptTemplateMeta = data.pptTemplateMeta;
       settings.markModified('pptTemplateMeta');
+    }
+    if (typeof data.minTeamSize === 'number') {
+      settings.minTeamSize = data.minTeamSize;
     }
     if (typeof data.maxTeamSize === 'number') {
       settings.maxTeamSize = data.maxTeamSize;

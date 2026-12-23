@@ -16,7 +16,8 @@ export async function getPublicSettings() {
       isCustom: false,
       updatedAt: null
     },
-    maxTeamSize: settings?.maxTeamSize ?? 4,
+    maxTeamSize: Math.max(1, settings?.maxTeamSize ?? 4),
+    minTeamSize: Math.max(1, Math.min(settings?.minTeamSize ?? 1, Math.max(1, settings?.maxTeamSize ?? 4))),
     leaderboardFilters: settings?.leaderboardFilters || { round: true, judge: true, problemStatement: true },
     registrationFieldsConfig: settings?.registrationFieldsConfig || DEFAULT_REGISTRATION_FIELDS_CONFIG
   };
@@ -39,7 +40,23 @@ export async function getAdminSettings() {
 }
 
 export async function updateAdminSettings(body: any) {
-  const settings = await updateSettings(body);
+  const payload = { ...body };
+  const hasMin = typeof payload.minTeamSize === 'number';
+  const hasMax = typeof payload.maxTeamSize === 'number';
+  if (hasMin || hasMax) {
+    const current = await getSettings();
+    const nextMin = hasMin ? Math.floor(payload.minTeamSize) : (current?.minTeamSize ?? 1);
+    const nextMax = hasMax ? Math.floor(payload.maxTeamSize) : (current?.maxTeamSize ?? 4);
+    if (nextMin < 1 || nextMax < 1 || nextMin > 20 || nextMax > 20) {
+      return { success: false, message: 'Team size limits must be between 1 and 20.' };
+    }
+    if (nextMin > nextMax) {
+      return { success: false, message: 'Minimum team size cannot exceed maximum team size.' };
+    }
+    if (hasMin) payload.minTeamSize = nextMin;
+    if (hasMax) payload.maxTeamSize = nextMax;
+  }
+  const settings = await updateSettings(payload);
   return { success: true, settings };
 }
 

@@ -31,6 +31,7 @@ const SettingsSchema = new mongoose.Schema({
     isCustom: { type: Boolean, default: false },
     updatedAt: { type: Date, default: null }
   },
+  minTeamSize: { type: Number, default: 1 },
   maxTeamSize: { type: Number, default: 4 },
   leaderboardFilters: {
     round: { type: Boolean, default: true },
