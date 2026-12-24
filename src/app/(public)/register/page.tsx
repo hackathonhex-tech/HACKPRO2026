@@ -27,7 +27,7 @@ export default function RegisterPage() {
             </Link>
             <BrandLogo size="md" />
           </div>
-          <h1 className="text-4xl font-extrabold text-slate-900 dark:text-white leading-tight">Register Your Team for Innovation Pitch 2.0</h1>
+          <h1 className="text-2xl sm:text-3xl lg:text-[32px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight md:whitespace-nowrap">Register Your Team for Innovation Pitch 2.0</h1>
           <p className="text-slate-500 mt-2">Fill out all details below. After registration, you&apos;ll receive your Team ID and QR ticket.</p>
         </div>
 
