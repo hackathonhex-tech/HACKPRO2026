@@ -261,3 +261,149 @@ export async function sendRegistrationTicketEmail(team: any) {
     return { success: false, message: err.message };
   }
 }
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function getHackproLogoBase64(): string {
+  try {
+    const logoPath = path.join(process.cwd(), 'public', 'hackpro-logo.png');
+    if (fs.existsSync(logoPath)) {
+      return fs.readFileSync(logoPath).toString('base64');
+    }
+  } catch (e) {
+    console.error('Failed to read logo file for email attachment:', e);
+  }
+  return '';
+}
+
+export function renderTemplatePlaceholders(
+  templateText: string,
+  student: { name?: string; studentId?: string; email?: string }
+): string {
+  const safeName = student.name || 'Participant';
+  const safeId = student.studentId || '';
+  const safeEmail = student.email || '';
+
+  return templateText
+    .replace(/\{\{\s*name\s*\}\}/gi, safeName)
+    .replace(/\{\{\s*(?:id|studentid|student_id)\s*\}\}/gi, safeId)
+    .replace(/\{\{\s*email\s*\}\}/gi, safeEmail);
+}
+
+export async function sendCustomBulkEmail(params: {
+  toEmail: string;
+  toName: string;
+  studentId?: string;
+  subject: string;
+  content: string;
+  logoBase64?: string;
+}) {
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+  let apiKey = process.env.BREVO_API_KEY || process.env.SENDINBLUE_API_KEY;
+  const senderEmail = process.env.BREVO_SENDER_EMAIL || 'hackathonhex@gmail.com';
+  const senderName = process.env.BREVO_SENDER_NAME || 'HACKPRO';
+
+  if (!apiKey) {
+    return { success: false, message: 'BREVO_API_KEY is not configured' };
+  }
+  if (!apiKey.startsWith('xkeysib-')) {
+    apiKey = `xkeysib-${apiKey}`;
+  }
+
+  const studentContext = {
+    name: params.toName,
+    studentId: params.studentId || '',
+    email: params.toEmail,
+  };
+
+  const finalSubject = renderTemplatePlaceholders(params.subject, studentContext).trim();
+  const renderedContent = renderTemplatePlaceholders(params.content, studentContext);
+  const formattedHtmlBody = escapeHtml(renderedContent).replace(/\r\n|\r|\n/g, '<br/>');
+
+  const logoBase64 = params.logoBase64 !== undefined ? params.logoBase64 : getHackproLogoBase64();
+  const logoSrc = logoBase64 ? 'cid:hackpro-logo.png' : 'https://app.hackpro.in/hackpro-logo.png';
+
+  const htmlContent = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(finalSubject)}</title>
+</head>
+<body style="margin: 0; padding: 32px 16px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #0f172a; -webkit-font-smoothing: antialiased;">
+  <div style="max-width: 640px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #cbd5e1; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);">
+    <div style="height: 5px; background: linear-gradient(90deg, #00b4d8 0%, #0284c7 50%, #0b132b 100%);"></div>
+    <div style="padding: 28px 32px 20px 32px; text-align: center; background: #ffffff; border-bottom: 1px solid #e2e8f0;">
+      <img src="${logoSrc}" alt="HACKPRO" width="190" style="display: block; margin: 0 auto; max-width: 190px; width: 100%; height: auto; border: 0;" />
+    </div>
+    <div style="padding: 32px; background: #ffffff;">
+      <h2 style="font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 18px 0;">
+        ${escapeHtml(finalSubject)}
+      </h2>
+      <div style="font-size: 14px; line-height: 1.7; color: #334155;">
+        ${formattedHtmlBody}
+      </div>
+      <div style="margin-top: 28px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 13px; line-height: 1.6; color: #475569;">
+        Regards,<br/>
+        <strong style="color: #0f172a;">HACKPRO Organizing Committee</strong>
+      </div>
+    </div>
+    <div style="background: #f8fafc; padding: 14px 16px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8;">
+      Automated communication sent to ${escapeHtml(params.toEmail)}.
+    </div>
+  </div>
+</body>
+</html>`;
+
+  try {
+    const payload: any = {
+      sender: {
+        name: senderName,
+        email: senderEmail,
+      },
+      to: [
+        {
+          email: params.toEmail.trim(),
+          name: params.toName || 'Participant',
+        },
+      ],
+      subject: finalSubject,
+      htmlContent,
+    };
+
+    if (logoBase64) {
+      payload.attachment = [
+        {
+          name: 'hackpro-logo.png',
+          content: logoBase64,
+        },
+      ];
+    }
+
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': apiKey,
+        'accept': 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const resData: any = await response.json();
+    if (!response.ok) {
+      return { success: false, message: resData?.message || `Brevo API error (${response.status})` };
+    }
+
+    return { success: true, messageId: resData.messageId };
+  } catch (err: any) {
+    return { success: false, message: err?.message || 'Failed to send email' };
+  }
+}

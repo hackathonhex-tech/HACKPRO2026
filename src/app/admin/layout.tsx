@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ShieldCheck, LayoutDashboard, Users, ClipboardList, Clock, BarChart, Scan, ClipboardCheck, FileText, Settings, Sliders, Award, FileEdit, FileSpreadsheet, HelpCircle } from 'lucide-react';
+import { ShieldCheck, LayoutDashboard, Users, ClipboardList, Clock, BarChart, Scan, ClipboardCheck, FileText, Settings, Sliders, Award, FileEdit, FileSpreadsheet, HelpCircle, Mail } from 'lucide-react';
 import { DashboardTemplate } from '@/components/templates/DashboardTemplate';
 import { getMeAction } from '@/server/actions/auth.actions';
 
@@ -12,6 +12,7 @@ const adminNav = [
   { name: 'Support Tickets', href: '/admin/support', icon: HelpCircle, permission: 'support' },
   { name: 'Registration Setup', href: '/admin/registration-fields', icon: FileEdit, permission: 'registration_fields' },
   { name: 'Import Teams', href: '/admin/import-teams', icon: FileSpreadsheet, permission: 'manage_users' },
+  { name: 'Bulk Emails', href: '/admin/bulk-email', icon: Mail, permission: 'bulk_email' },
   { name: 'Assign Judges', href: '/admin/assign', icon: Users, permission: 'assign_judges' },
   { name: 'Attendance', href: '/admin/attendance', icon: Clock, permission: 'attendance' },
   { name: 'Round Selection', href: '/admin/round-qualification', icon: Award, permission: 'round_selection' },
@@ -34,6 +35,7 @@ function checkPermission(perms: string[], permission?: string): boolean {
   if (permission === 'round_selection' && perms.includes('manage_problems')) return true;
   if (permission === 'deliverables' && perms.includes('manage_problems')) return true;
   if (permission === 'hackathon_setup' && perms.includes('manage_problems')) return true;
+  if (permission === 'bulk_email' && (perms.includes('manage_users') || perms.includes('manage_settings'))) return true;
   return false;
 }
 

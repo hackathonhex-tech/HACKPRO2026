@@ -39,6 +39,7 @@ export async function verifyApiAuth(requiredRole?: string | string[], requiredPe
           if (req === 'round_selection' && perms.includes('manage_problems')) return true;
           if (req === 'deliverables' && perms.includes('manage_problems')) return true;
           if (req === 'hackathon_setup' && perms.includes('manage_problems')) return true;
+          if (req === 'bulk_email' && (perms.includes('manage_users') || perms.includes('manage_settings'))) return true;
           return false;
         });
 
