@@ -29,6 +29,13 @@ export async function POST(request: Request) {
     }
 
     const logoBase64 = getHackproLogoBase64();
+    const pdfAttachment =
+      template.attachment && template.attachment.base64
+        ? {
+            filename: template.attachment.filename || 'poster.pdf',
+            base64: template.attachment.base64 as string,
+          }
+        : null;
 
     // Optional single test email mode
     if (typeof body.testEmail === 'string' && body.testEmail.trim()) {
@@ -43,6 +50,7 @@ export async function POST(request: Request) {
         subject: template.subject,
         content: template.content,
         logoBase64,
+        attachment: pdfAttachment,
       });
 
       if (!res.success) {
@@ -74,9 +82,10 @@ export async function POST(request: Request) {
     let failedCount = 0;
     const now = new Date();
 
-    // Process 50 students in waves of 10 parallel Brevo requests (~2-4 seconds per 50-student phase)
-    for (let i = 0; i < students.length; i += PARALLEL_WAVE_SIZE) {
-      const wave = students.slice(i, i + PARALLEL_WAVE_SIZE);
+    // Process 50 students in parallel waves (smaller wave when attaching PDFs to keep payload/memory smooth)
+    const waveSize = pdfAttachment ? 5 : PARALLEL_WAVE_SIZE;
+    for (let i = 0; i < students.length; i += waveSize) {
+      const wave = students.slice(i, i + waveSize);
       const waveResults = await Promise.all(
         wave.map(async (student: any) => {
           const res = await sendCustomBulkEmail({
@@ -86,6 +95,7 @@ export async function POST(request: Request) {
             subject: template.subject,
             content: template.content,
             logoBase64,
+            attachment: pdfAttachment,
           });
 
           if (res.success) {

@@ -23,6 +23,8 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  Paperclip,
+  FileText,
 } from 'lucide-react';
 import { Button } from '@/components/atoms/Button';
 import { parseSpreadsheetBuffer } from '@/server/utils/csv';
@@ -32,8 +34,21 @@ interface EmailTemplateItem {
   title: string;
   subject: string;
   content: string;
+  attachment?: {
+    filename: string;
+    mimeType?: string;
+    sizeBytes: number;
+  };
   createdBy?: string;
   updatedAt?: string;
+}
+
+const MAX_PDF_SIZE_BYTES = 4 * 1024 * 1024;
+
+function formatFileSize(bytes: number): string {
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 interface BatchStudentItem {
@@ -114,8 +129,12 @@ export function BulkEmailBoard() {
   const [draftTitle, setDraftTitle] = useState('');
   const [draftSubject, setDraftSubject] = useState('');
   const [draftContent, setDraftContent] = useState('');
+  const [draftPdfFile, setDraftPdfFile] = useState<File | null>(null);
+  const [existingAttachment, setExistingAttachment] = useState<{ filename: string; sizeBytes: number } | null>(null);
+  const [removeExistingAttachment, setRemoveExistingAttachment] = useState(false);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
   const contentTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
 
   // Phase-wise bulk send state
   const [isSending, setIsSending] = useState(false);
@@ -400,6 +419,9 @@ export function BulkEmailBoard() {
     setDraftTitle('');
     setDraftSubject('');
     setDraftContent('');
+    setDraftPdfFile(null);
+    setExistingAttachment(null);
+    setRemoveExistingAttachment(false);
     setIsComposerOpen(true);
   };
 
@@ -408,7 +430,33 @@ export function BulkEmailBoard() {
     setDraftTitle(tpl.title || '');
     setDraftSubject(tpl.subject || '');
     setDraftContent(tpl.content || '');
+    setDraftPdfFile(null);
+    setExistingAttachment(
+      tpl.attachment?.filename
+        ? { filename: tpl.attachment.filename, sizeBytes: tpl.attachment.sizeBytes || 0 }
+        : null
+    );
+    setRemoveExistingAttachment(false);
     setIsComposerOpen(true);
+  };
+
+  const handlePdfInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+    if (!isPdf) {
+      alert('Please select a valid .pdf file.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size >= MAX_PDF_SIZE_BYTES) {
+      alert('PDF poster must be smaller than 4 MB.');
+      e.target.value = '';
+      return;
+    }
+    setDraftPdfFile(file);
+    setRemoveExistingAttachment(false);
+    e.target.value = '';
   };
 
   const insertToken = (token: string) => {
@@ -437,15 +485,19 @@ export function BulkEmailBoard() {
     setIsSavingTemplate(true);
     try {
       const isEdit = Boolean(editingTemplateId);
+      const formData = new FormData();
+      if (isEdit && editingTemplateId) formData.append('id', editingTemplateId);
+      formData.append('title', draftTitle.trim() || draftSubject.trim());
+      formData.append('subject', draftSubject.trim());
+      formData.append('content', draftContent.trim());
+      formData.append('removeAttachment', String(removeExistingAttachment));
+      if (draftPdfFile) {
+        formData.append('pdf', draftPdfFile);
+      }
+
       const res = await fetch('/api/admin/email-templates', {
         method: isEdit ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: editingTemplateId,
-          title: draftTitle.trim() || draftSubject.trim(),
-          subject: draftSubject.trim(),
-          content: draftContent.trim(),
-        }),
+        body: formData,
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -1144,6 +1196,22 @@ export function BulkEmailBoard() {
                     <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-3 whitespace-pre-line">
                       {tpl.content}
                     </p>
+                    {tpl.attachment?.filename && (
+                      <a
+                        href={`/api/admin/email-templates?downloadId=${encodeURIComponent(tpl._id)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/50 text-[11px] font-bold hover:bg-indigo-100 max-w-full"
+                        title="Open attached PDF poster"
+                      >
+                        <Paperclip className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{tpl.attachment.filename}</span>
+                        {tpl.attachment.sizeBytes > 0 && (
+                          <span className="text-indigo-500 shrink-0">({formatFileSize(tpl.attachment.sizeBytes)})</span>
+                        )}
+                      </a>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/60">
@@ -1190,6 +1258,15 @@ export function BulkEmailBoard() {
             <div className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap bg-white dark:bg-slate-800 p-3.5 rounded-lg border border-slate-200 dark:border-slate-700">
               {substitutePreviewText(selectedTemplate.content, sampleStudent)}
             </div>
+            {selectedTemplate.attachment?.filename && (
+              <div className="flex items-center gap-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 pt-1">
+                <Paperclip className="w-3.5 h-3.5" />
+                <span>
+                  PDF Poster Attached: <strong>{selectedTemplate.attachment.filename}</strong>{' '}
+                  {selectedTemplate.attachment.sizeBytes > 0 && `(${formatFileSize(selectedTemplate.attachment.sizeBytes)})`}
+                </span>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1316,8 +1393,8 @@ export function BulkEmailBoard() {
       {/* DRAFT / EDIT TEMPLATE MODAL */}
       {isComposerOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-700">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-700 shrink-0">
               <h4 className="text-lg font-extrabold text-slate-900 dark:text-white">
                 {editingTemplateId ? 'Edit Email Template' : 'Draft New Email Template'}
               </h4>
@@ -1330,7 +1407,7 @@ export function BulkEmailBoard() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveTemplate} className="p-6 space-y-4">
+            <form onSubmit={handleSaveTemplate} className="p-6 space-y-4 overflow-y-auto">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                   Template Label (Optional)
@@ -1380,12 +1457,80 @@ export function BulkEmailBoard() {
                 <textarea
                   ref={contentTextareaRef}
                   required
-                  rows={8}
+                  rows={7}
                   value={draftContent}
                   onChange={(e) => setDraftContent(e.target.value)}
                   placeholder={`Dear {{name}},\n\nYour participant ID is {{id}}.\n\nWrite your message here...`}
                   className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
+              </div>
+
+              {/* Optional Poster PDF Attachment */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Attach Poster PDF (Optional, &lt; 4 MB)
+                </label>
+                <input
+                  ref={pdfInputRef}
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  className="hidden"
+                  onChange={handlePdfInputChange}
+                />
+
+                {draftPdfFile ? (
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-700/50 bg-indigo-50/70 dark:bg-indigo-900/20">
+                    <div className="flex items-center gap-2 min-w-0 text-sm font-semibold text-indigo-800 dark:text-indigo-200">
+                      <FileText className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{draftPdfFile.name}</span>
+                      <span className="text-xs text-indigo-500 shrink-0">({formatFileSize(draftPdfFile.size)})</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDraftPdfFile(null)}
+                      className="text-xs font-bold text-rose-600 hover:text-rose-700 shrink-0"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : existingAttachment && !removeExistingAttachment ? (
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-700/50 bg-indigo-50/70 dark:bg-indigo-900/20">
+                    <div className="flex items-center gap-2 min-w-0 text-sm font-semibold text-indigo-800 dark:text-indigo-200">
+                      <FileText className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{existingAttachment.filename}</span>
+                      {existingAttachment.sizeBytes > 0 && (
+                        <span className="text-xs text-indigo-500 shrink-0">
+                          ({formatFileSize(existingAttachment.sizeBytes)})
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => pdfInputRef.current?.click()}
+                        className="text-xs font-bold text-blue-600 hover:text-blue-700"
+                      >
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRemoveExistingAttachment(true)}
+                        className="text-xs font-bold text-rose-600 hover:text-rose-700"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => pdfInputRef.current?.click()}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-blue-500 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-50/60 dark:bg-slate-900/40 transition-colors"
+                  >
+                    <Paperclip className="w-4 h-4 text-blue-600" />
+                    <span>Upload Poster PDF (.pdf under 4 MB)</span>
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">

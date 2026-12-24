@@ -304,6 +304,7 @@ export async function sendCustomBulkEmail(params: {
   subject: string;
   content: string;
   logoBase64?: string;
+  attachment?: { filename: string; base64: string } | null;
 }) {
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
   let apiKey = process.env.BREVO_API_KEY || process.env.SENDINBLUE_API_KEY;
@@ -378,13 +379,21 @@ export async function sendCustomBulkEmail(params: {
       htmlContent,
     };
 
+    const attachments: Array<{ name: string; content: string }> = [];
     if (logoBase64) {
-      payload.attachment = [
-        {
-          name: 'hackpro-logo.png',
-          content: logoBase64,
-        },
-      ];
+      attachments.push({
+        name: 'hackpro-logo.png',
+        content: logoBase64,
+      });
+    }
+    if (params.attachment?.base64) {
+      attachments.push({
+        name: params.attachment.filename || 'poster.pdf',
+        content: params.attachment.base64,
+      });
+    }
+    if (attachments.length > 0) {
+      payload.attachment = attachments;
     }
 
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
